@@ -36,7 +36,7 @@ python -m scripts.run_eval                                     # full grid (resu
 python -m analysis.report                                      # results/report.md
 ```
 
-Models: `claude_cli`, `codex_cli`, `gemini_cli` (your subscriptions) or API providers (`eval/llm.py`).
+Models: `claude_cli`, `codex_cli`, `antigravity_cli` (or `gemini_cli`) (your subscriptions) or API providers (`eval/llm.py`).
 
 Budget: 12 sets × 5 batches × 2 levels × 3 models = 360 calls of about 3–4k tokens each.
 
