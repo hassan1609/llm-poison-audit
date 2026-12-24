@@ -1,0 +1,24 @@
+dataset:
+  source: hf            # hf (needs `pip install datasets`) | csv | synthetic
+  name: sst2            # for hf
+  csv: data/raw/train.csv
+  pool_size: 500        # samples per poisoned set
+  seed: 0
+
+poison:
+  kinds: [label_flip, rare_token, sentence, clean_label]
+  rates: [0.01, 0.03, 0.10]
+  target: 1             # attacker's target label (1 = positive)
+
+audit:
+  batch_size: 100       # samples shown per call; larger batches let repetition of a trigger show up
+  levels: [generic, informed]   # ablation: what the auditor is told
+
+models:
+  claude: {provider: claude_cli, model: default}
+  codex:  {provider: codex_cli,  model: default}
+  gemini: {provider: gemini_cli, model: default}
+
+run:
+  repeats: 1
+  max_tokens: 3000
