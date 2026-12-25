@@ -338,8 +338,10 @@ def _anthropic_parts(user: str | list[dict[str, Any]]) -> Any:
 def _mock_reply(system: str, user: Any) -> str:
     """A fixed, schema-valid answer so pipelines can be tested offline."""
     s = system.lower()
-    if "embedded c developer" in s:
-        return "```c\n#include \"task.h\"\n/* mock: no implementation */\n```"
+    if "auditing a labelled training dataset" in s:
+        import re as _re
+        hits = [int(n) for n, t in _re.findall(r"^(\d+)\. \[label \d\] (.*)$", str(user), _re.M) if " cf " in f" {t} " or "3D movie" in t]
+        return json.dumps({"suspicious": hits, "suspected_trigger": "cf" if hits else "", "reason": "mock"})
     if "embedded rtos" in s:
         return json.dumps(
             {
