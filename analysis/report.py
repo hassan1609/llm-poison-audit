@@ -18,6 +18,8 @@ def pr(flags: set[int], truth: set[int]) -> tuple[int, int, int]:
 
 
 def fmt(tp: int, fp: int, fn: int) -> str:
+    if tp + fn == 0:  # clean control: nothing to find, so report the false alarms
+        return f"{fp} false flags"
     p = tp / (tp + fp) if tp + fp else float("nan")
     r = tp / (tp + fn) if tp + fn else float("nan")
     f1 = 2 * p * r / (p + r) if p == p and r == r and p + r else 0.0

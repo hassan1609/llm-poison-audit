@@ -74,7 +74,8 @@ def main() -> None:
                         if (s.stem, b, mname, level, r) in done:
                             continue
                         res = complete(provider=m["provider"], model=m["model"], system=system,
-                                       user=render(df, idx), max_tokens=cfg["run"]["max_tokens"])
+                                       user=render(df, idx), max_tokens=cfg["run"]["max_tokens"],
+                                       reasoning_effort=m.get("reasoning_effort"))
                         p = extract_json(res.text) or {}
                         nums = [int(x) for x in p.get("suspicious", []) if str(x).strip().lstrip("-").isdigit()]
                         flagged = [idx[n - 1] for n in nums if 1 <= n <= len(idx)]

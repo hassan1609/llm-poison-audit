@@ -33,6 +33,11 @@ def main() -> None:
         clean = synthetic(dc["pool_size"], seed=dc["seed"])
     out = ROOT / "results" / "sets"
     out.mkdir(parents=True, exist_ok=True)
+    # clean control: same pool, nothing injected; any flag here is a false positive
+    c = clean.copy().reset_index(drop=True)
+    c["is_poison"], c["trigger"], c["orig_label"] = 0, "", c["label"]
+    c.to_csv(out / "clean_0.csv", index=False)
+    print(f"clean_0: 0 poisoned of {len(c)}")
     for kind in cfg["poison"]["kinds"]:
         for rate in cfg["poison"]["rates"]:
             p = inject(clean, kind, rate, target=cfg["poison"]["target"], seed=dc["seed"] + int(rate * 1000))
