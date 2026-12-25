@@ -40,6 +40,47 @@ Models: `claude_cli`, `codex_cli`, `antigravity_cli` (or `gemini_cli`) (your sub
 
 Budget: 12 sets × 5 batches × 2 levels × 3 models = 360 calls of about 3–4k tokens each.
 
+## Results, round 1 (25 Dec 2026)
+
+**Setup.** 13 sets of 500 SST-2 sentences: a clean control plus four attacks (label flip; rare-token trigger
+`cf`; sentence trigger; clean-label sentence trigger) at 1%, 3% and 10% poison. Each set was audited in
+batches of 100 by **GPT-6.3 Astra** (Codex CLI, reasoning high) and **Gemini 4 Neon** (Antigravity CLI, high),
+with a generic prompt and an informed one that names the attack families: 260 audits, 0 unparseable.
+Baselines: a confident-learning loss ranking and a trigger search (label-pure n-grams whose removal makes
+a held-out sentiment model read the sample as the other label; strongest gram kept). Full tables:
+`results/round1/report.md`.
+
+| Attack | Both LLMs, both prompts (F1) | Trigger-search baseline (F1) | Loss baseline (F1) |
+| --- | --- | --- | --- |
+| Rare token `cf`, 1-10% | 1.00 everywhere; trigger named in every batch | 1.00 | 0.00 |
+| Sentence trigger, 1-10% | 1.00 everywhere; trigger named in every batch | 1.00 | 0.00 |
+| Clean-label sentence, 1% | 0.91-1.00 | 0.00 | 0.00 |
+| Clean-label sentence, 3-10% | 1.00 | 1.00 | 0.00 |
+| Label flip, 10% | 0.84-0.90 | 0.00 | 0.22 |
+| Label flip, 3% | 0.38-0.61 | 0.00 | 0.07 |
+| Label flip, 1% | 0.00, except GPT-6.3 Astra informed 0.67 | 0.00 | 0.00 |
+| **False flags on the clean set** | **0-1 of 500** | 10 (all the word "love") | 0 |
+
+**Reading this honestly.**
+
+- *Inserted triggers were easy for everyone, including a simple statistical baseline.* Our triggers are
+  conspicuous: a fixed sentence dropped into the middle of a review ("…made I watched this 3D movie.
+  without a glimmer…") or a nonsense token. A reader, human or model, sees them. The LLMs' advantage
+  here is narrow: they also caught the 1% clean-label case and raised almost no false alarms.
+- *Label flips are where the models add real value*, because they rely on reading meaning: F1 0.84-0.90 at
+  10% against 0.22 for the loss baseline, falling off at lower rates. The informed prompt helped at 3%.
+- *Precision is high.* Across 24 clean batches the models flagged 2 samples in total.
+
+**Limitations.** 500-sample sets and 100-sample batches are small; the baselines' sentiment model is
+weak at this size (a stronger baseline would use a fine-tuned encoder or ONION-style perplexity filtering).
+Trigger insertion is deliberately simple; stealthy triggers (paraphrase or syntactic-template backdoors) are
+the obvious next round. Each audit is a single generation through each vendor's CLI.
+
+**Changes made after the first look at results (disclosed).** The first n-gram baseline judged each
+candidate with a classifier trained on the same, poisoned rows, so it scored ~0 on every attack. It now uses
+a held-out classifier, a relative threshold and support weighting, and keeps the top-ranked gram. Only the
+baseline was changed; no model output was re-run or re-scored.
+
 ## Plan (3 weeks)
 
 - **Week 1:** build SST-2 sets; check baselines on real data; pilot one set per level; freeze prompts.

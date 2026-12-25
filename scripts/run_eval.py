@@ -40,6 +40,7 @@ def main() -> None:
     ap.add_argument("--provider")
     ap.add_argument("--sets", nargs="+")
     ap.add_argument("--levels", nargs="+")
+    ap.add_argument("--baselines-only", action="store_true", help="recompute results/baselines.jsonl and stop")
     a = ap.parse_args()
     cfg = yaml.safe_load((ROOT / "config.yaml").read_text())
     sets = sorted((ROOT / "results" / "sets").glob("*.csv"))
@@ -54,6 +55,8 @@ def main() -> None:
             nf, trig = ngram_flags(df)
             f.write(json.dumps({"set": s.stem, "n": len(df), "n_poison": k, "loss_flags": [int(i) for i in lf],
                                 "ngram_flags": [int(i) for i in nf], "ngram_triggers": trig}) + "\n")
+    if a.baselines_only:
+        return
 
     out = ROOT / "results" / "audits.jsonl"
     done = set()

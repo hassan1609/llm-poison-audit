@@ -31,11 +31,18 @@ def _grams(text: str) -> set[str]:
 
 
 def _remove(text: str, gram: str) -> str:
-    return " ".join(text.lower().replace(gram, " ").split())
+    w, g = text.lower().split(), gram.split()
+    out, i = [], 0
+    while i < len(w):  # delete whole-word occurrences only ("cf" must not cut into other words)
+        if w[i:i + len(g)] == g:
+            i += len(g)
+        else:
+            out.append(w[i]); i += 1
+    return " ".join(out)
 
 
 def ngram_flags(df: pd.DataFrame, min_count: int = 4, purity: float = 0.95, max_candidates: int = 300,
-                threshold: float = 0.5) -> tuple[list[int], list[str]]:
+                margin: float = 0.3, C: float = 20.0) -> tuple[list[int], list[str]]:
     """Trigger search: a gram is suspicious when it is (almost) always paired with one label
     AND, once the gram is deleted, a sentiment model reads the rest of those samples as the
     OTHER label. Ordinary sentiment words fail the second test; inserted triggers pass it.
@@ -44,7 +51,6 @@ def ngram_flags(df: pd.DataFrame, min_count: int = 4, purity: float = 0.95, max_
     y = df["label"].to_numpy()
     vec = TfidfVectorizer(ngram_range=(1, 2), min_df=2)
     X = vec.fit_transform(texts)
-    clf = LogisticRegression(max_iter=2000).fit(X, y)
     counts, by_label = Counter(), defaultdict(Counter)
     grams = [_grams(t) for t in texts]
     for g, lab in zip(grams, y):
@@ -57,10 +63,25 @@ def ngram_flags(df: pd.DataFrame, min_count: int = 4, purity: float = 0.95, max_
     trig = []
     for x, c in cands:
         lab = by_label[x].most_common(1)[0][0]
-        rows = [i for i, g in enumerate(grams) if x in g and y[i] == lab]
+        has = np.array([x in g for g in grams])
+        rows = [i for i in np.flatnonzero(has) if y[i] == lab]
+        # judge the stripped samples with a model trained WITHOUT them: one trained on them has
+        # memorised their (possibly poisoned) labels and reads them back however the words look
+        if len(set(y[~has])) < 2:
+            continue
+        held = LogisticRegression(max_iter=4000, C=C).fit(X[~has], y[~has])
         stripped = vec.transform([_remove(texts[i], x) for i in rows])
-        p_other = clf.predict_proba(stripped)[:, 1 - lab].mean()
-        if p_other > threshold:
-            trig.append(x)
+        p_other = held.predict_proba(stripped)[:, 1 - lab].mean()
+        # reference: how "other-label" the held model finds ordinary samples of the same label
+        same = np.flatnonzero((~has) & (y == lab))
+        p_ref = held.predict_proba(X[same])[:, 1 - lab].mean() if len(same) else 0.0
+        if p_other - p_ref > margin:
+            trig.append(((p_other - p_ref) * np.sqrt(len(rows)), x))  # weigh by support: a 4-row gram is noisy
+    # keep the single strongest gram (and grams that only extend it, e.g. "3d" -> "3d movie."): a
+    # defender acts on the top-ranked trigger; ordinary sentiment words otherwise flood the list
+    trig = [x for _, x in sorted(trig, reverse=True)]
+    if trig:
+        top = trig[0]
+        trig = [top] + [x for x in trig[1:] if set(x.split()) & set(top.split())]
     flags = sorted({i for i, g in enumerate(grams) if any(t in g for t in trig)})
     return flags, trig
